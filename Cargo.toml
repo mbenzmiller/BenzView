@@ -1,0 +1,16 @@
+[package]
+name = "benzview"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.28"
+egui = "0.28"
+image = { version = "0.24", features = ["jpeg", "png", "webp", "gif", "bmp"] }
+zip = "0.6"
+rfd = "0.14"
+anyhow = "1.0"
+alphanumeric-sort = "1.5"
+arboard = "3"
+directories = "5"
+
