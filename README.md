@@ -1,65 +1,71 @@
-[ENTIRELY VIBE-CODED]
+# BenzView
 
-BenzView
+A fast, lightweight manga and comic viewer written in Rust using `eframe` and `egui`.
 
-A fast, lightweight desktop comic and manga reader built in Rust with eframe/egui.
+BenzView provides a smooth reading experience with support for many archive formats and image types, optimized for both manga (RTL) and comics (LTR).
 
-Features
+## Features
 
-• Format Support: Opens .cbz, .zip, .cbr, .rar, .7z, image folders, or standalone images (JPG, PNG, WebP, BMP, and animated GIFs).
-• Flexible Reading Modes: Single-page view, 2-page spread mode with automatic height normalization, Cover Page offset, and Manga Mode (right-to-left).
-• Smooth Performance: Keeps ZIP archives open in memory and preloads adjacent pages asynchronously on a background thread.
-• Viewing & Inspection Tools: Fit-to-Window/Width/Height/Original scaling, smooth zoom and pan, 90° rotation, and a hold-to-zoom Magnifier Loupe.
-• Quick Workflow: Drag-and-drop file/folder opening, clipboard copy (Ctrl+C) for single pages or combined spreads, and automatic reading progress & settings persistence.
+- **Extensive Format Support**: Read `.cbz`, `.zip`, `.cbr`, `.rar`, `.cb7`, `.7z` archives, as well as `.jpg`, `.png`, `.webp`, `.gif`, and `.bmp` images.
+- **Manga/Comic Optimized**: 
+    - Supports Right-to-Left (RTL) reading mode for manga.
+    - Toggle between single page and two-page spread mode.
+    - Cover page offset support.
+- **Smooth Viewing**:
+    - Smooth zooming and panning.
+    - High-quality magnifying loupe for detail inspection.
+    - Hardware-accelerated rendering.
+- **User Friendly**:
+    - Remembers your window size and reading history.
+    - HUD with page progress and a bottom scrubber for quick navigation.
+    - Drag and drop support for opening files and folders.
+- **Clipboard Integration**: Copy current page images directly to your clipboard.
 
-Installation
+## Installation
 
+You will need the [Rust toolchain](https://rustup.rs/) installed.
 
-Prerequisites
+```bash
+# Clone this repository
+git clone https://github.com/yourusername/manga-reader.git
+cd manga-reader
 
-• Rust & Cargo
-• Optional: 7z (p7zip / 7zip) on your PATH for .7z, .cbr, and .rar archives.
+# Build and run
+cargo run --release
+```
 
-Build from Source
+## Usage
 
-bash
-git clone https://github.com/mbenzmiller/benzview.git
-cd <your-repo>
-cargo build --release
-install -m 755 target/release/benzview ~/.local/bin/benzview
+### Controls
 
-Usage
+| Key / Action | Description |
+| :--- | :--- |
+| **Left / Right Arrows** | Turn pages (adapts to RTL/LTR) |
+| **Mouse Wheel** | Flip pages |
+| **Ctrl + Mouse Wheel** | Zoom in / out |
+| **Left-Click + Drag** | Pan zoomed page |
+| **Double-Click / 0** | Reset zoom & pan |
+| **2** | Toggle 1-Page / 2-Page Spread |
+| **C** | Toggle Cover Page Offset |
+| **R** | Toggle RTL (Manga) / LTR (Comic) mode |
+| **W** | Cycle Fit modes (Window / Width / Height / Original) |
+| **H** | Toggle HUD & bottom page scrubber |
+| **F** | Toggle Fullscreen |
+| **M** | Toggle click-to-turn-page |
+| **S** | Toggle saving reading history |
+| **[ / ]** | Rotate page 90° left / right |
+| **F1 / ?** | Show/Hide help menu |
+| **Ctrl + C** | Copy current image to clipboard |
 
-Launch the app from your terminal or pass a file or folder directly:
-bash
-benzview
-benzview /path/to/volume.cbz
-Use code with caution.
-You can also drag and drop any supported archive, image, or folder directly onto the window.
+### Mouse Controls
 
-Keyboard & Mouse Shortcuts
+- **Right-Click + Hold**: Uses a 2.5x magnifying loupe for detailed viewing.
+- **Drag**: Pan around when zoomed in.
 
+## Contributing
 
-Action	Shortcut
-Next / Previous Page
-	Right / Left Arrow, Space / Backspace, Mouse Wheel
-Single / 2-Page Spread
-	1 / 2
-Toggle Manga Mode (RTL)
-	M
-Toggle Cover Page Offset
-	C
-Fit Window / Width / Height / Original
-	W / H / E / O
-Zoom In / Out / Reset
-	+ / - / 0 (or Ctrl + Scroll)
-Rotate Left / Right
-	[ / ]
-Magnifier Loupe
-	Hold Z or Right-Click
-Copy Current Page / Spread
-	Ctrl+C
-Fullscreen
-	F or F11
-Open File / Folder
-	Ctrl+O / Ctrl+Shift+O
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## License
+
+[Specify your license here, e.g., MIT]
