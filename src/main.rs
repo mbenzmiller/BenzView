@@ -131,17 +131,30 @@ impl MangaApp {
     fn toggle_cover_offset(&mut self, ctx: &egui::Context) {
         self.viewer.single_first_page = !self.viewer.single_first_page;
         if self.viewer.two_page_mode && self.viewer.current_index > 0 {
-            if self.viewer.single_first_page {
-                self.viewer.current_index =
-                    (self.viewer.current_index + 1).min(self.viewer.total_pages.saturating_sub(1));
-            } else {
-                self.viewer.current_index = self.viewer.current_index.saturating_sub(1);
+            if self.viewer.single_first_page && self.viewer.current_index % 2 == 0 {
+                self.viewer.current_index -= 1;
+            } else if !self.viewer.single_first_page && self.viewer.current_index % 2 == 1 {
+                self.viewer.current_index -= 1;
             }
         }
         self.viewer.save_settings(self.click_to_turn);
         let _ = self.viewer.load_texture(ctx);
         self.reset_view();
         ctx.request_repaint();
+    }
+
+    fn shift_spread_pairing(&mut self, ctx: &egui::Context) {
+        if self.viewer.two_page_mode && self.viewer.total_pages > 1 {
+            if self.viewer.current_index > 0 {
+                self.viewer.current_index -= 1;
+            } else {
+                self.viewer.current_index = 1;
+            }
+            let _ = self.viewer.load_texture(ctx);
+            self.viewer.save_history();
+            self.reset_view();
+            ctx.request_repaint();
+        }
     }
 
     fn reset_view(&mut self) {
@@ -245,12 +258,18 @@ impl eframe::App for MangaApp {
         });
         if copy_triggered {
             self.copy_image();
-        } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::C)) {
-            self.toggle_cover_offset(ctx);
+        } else if input.key_pressed(egui::Key::C) && !input.modifiers.ctrl && !input.modifiers.alt {
+            if input.modifiers.shift {
+                self.shift_spread_pairing(ctx);
+            } else {
+                self.toggle_cover_offset(ctx);
+            }
         }
         if input.key_pressed(egui::Key::R) {
             self.viewer.is_rtl = !self.viewer.is_rtl;
             self.viewer.save_settings(self.click_to_turn);
+            let _ = self.viewer.load_texture(ctx);
+            ctx.request_repaint();
         }
         if input.key_pressed(egui::Key::OpenBracket) {
             self.rotation_quarters = (self.rotation_quarters + 3) % 4;
@@ -351,6 +370,16 @@ impl eframe::App for MangaApp {
                     {
                         self.viewer.single_first_page = !self.viewer.single_first_page;
                         self.toggle_cover_offset(ctx);
+                    }
+                    if ui
+                        .add_enabled(
+                            self.viewer.two_page_mode,
+                            egui::Button::new("Shift Spread Pairing [Shift+C]"),
+                        )
+                        .clicked()
+                    {
+                        self.shift_spread_pairing(ctx);
+                        ui.close_menu();
                     }
                     if ui
                         .checkbox(&mut self.viewer.is_rtl, "Manga Mode (RTL) [R]")
@@ -747,6 +776,7 @@ impl eframe::App for MangaApp {
                                 ("Right-Click + Hold", "2.5x Magnifying Loupe"),
                                 ("2", "Toggle 1-Page / 2-Page Spread"),
                                 ("C", "Toggle Cover Page Offset"),
+                                ("Shift + C", "Shift 2-page spread pairing by 1 page"),
                                 ("R", "Toggle RTL (Manga) / LTR (Comic)"),
                                 ("W", "Cycle Fit mode (Window/Width/Height/Original)"),
                                 ("H", "Toggle HUD & bottom page scrubber"),
