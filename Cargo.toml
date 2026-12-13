@@ -11,6 +11,6 @@ zip = "0.6"
 rfd = "0.14"
 anyhow = "1.0"
 alphanumeric-sort = "1.5"
-arboard = "3"
+arboard = { version = "3.4", features = ["wayland-data-control"] }
 directories = "5"
 

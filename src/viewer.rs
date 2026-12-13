@@ -1,8 +1,8 @@
 use crate::archive::ArchiveReader;
+use directories::ProjectDirs;
 use eframe::egui;
 use std::fs;
 use std::path::{Path, PathBuf};
-use directories::ProjectDirs;
 
 pub enum DecodedPayload {
     Static(egui::ColorImage),
@@ -85,8 +85,10 @@ impl Viewer {
     pub fn new() -> Self {
         let (is_rtl, two_page_mode, single_first_page, save_history_enabled, _click_to_turn) =
             Self::load_settings();
-        let (request_tx, request_rx) = std::sync::mpsc::channel::<(usize, usize, std::sync::Arc<ArchiveReader>)>();
-        let (result_tx, result_rx) = std::sync::mpsc::channel::<(usize, usize, Result<DecodedPayload, String>)>();
+        let (request_tx, request_rx) =
+            std::sync::mpsc::channel::<(usize, usize, std::sync::Arc<ArchiveReader>)>();
+        let (result_tx, result_rx) =
+            std::sync::mpsc::channel::<(usize, usize, Result<DecodedPayload, String>)>();
 
         std::thread::spawn(move || {
             while let Ok((gen, idx, arch)) = request_rx.recv() {
@@ -348,7 +350,9 @@ impl Viewer {
                 && !self.in_flight.contains(&(self.generation, idx))
             {
                 self.in_flight.insert((self.generation, idx));
-                let _ = self.request_tx.send((self.generation, idx, archive.clone()));
+                let _ = self
+                    .request_tx
+                    .send((self.generation, idx, archive.clone()));
             }
         }
 
@@ -376,14 +380,22 @@ impl Viewer {
 
         match payload {
             DecodedPayload::Static(color_image) => {
-                let tex = ctx.load_texture(format!("page_{}", index), color_image, egui::TextureOptions::LINEAR);
+                let tex = ctx.load_texture(
+                    format!("page_{}", index),
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                );
                 self.cache.insert(index, tex.clone());
                 Ok((tex, None))
             }
             DecodedPayload::Animated(frames) => {
                 let mut animated_frames = Vec::new();
                 for (i, (color_image, delay)) in frames.into_iter().enumerate() {
-                    let tex = ctx.load_texture(format!("page_{}_f{}", index, i), color_image, egui::TextureOptions::LINEAR);
+                    let tex = ctx.load_texture(
+                        format!("page_{}_f{}", index, i),
+                        color_image,
+                        egui::TextureOptions::LINEAR,
+                    );
                     animated_frames.push((tex, delay));
                 }
                 if let Some(first_frame) = animated_frames.first() {
@@ -409,13 +421,21 @@ impl Viewer {
             if let Ok(payload) = res {
                 match payload {
                     DecodedPayload::Static(color_image) => {
-                        let tex = ctx.load_texture(format!("page_{}", idx), color_image, egui::TextureOptions::LINEAR);
+                        let tex = ctx.load_texture(
+                            format!("page_{}", idx),
+                            color_image,
+                            egui::TextureOptions::LINEAR,
+                        );
                         self.cache.insert(idx, tex);
                     }
                     DecodedPayload::Animated(frames) => {
                         let mut animated_frames = Vec::new();
                         for (i, (color_image, delay)) in frames.into_iter().enumerate() {
-                            let tex = ctx.load_texture(format!("page_{}_f{}", idx, i), color_image, egui::TextureOptions::LINEAR);
+                            let tex = ctx.load_texture(
+                                format!("page_{}_f{}", idx, i),
+                                color_image,
+                                egui::TextureOptions::LINEAR,
+                            );
                             animated_frames.push((tex, delay));
                         }
                         if let Some(first_frame) = animated_frames.first() {
@@ -464,7 +484,8 @@ impl Viewer {
                 if tex_prev1.size()[0] > tex_prev1.size()[1] || self.current_index == 1 {
                     step = 1;
                 } else if self.current_index >= 2 {
-                    if let Ok((tex_prev2, _)) = self.get_or_decode_page(self.current_index - 2, ctx) {
+                    if let Ok((tex_prev2, _)) = self.get_or_decode_page(self.current_index - 2, ctx)
+                    {
                         if tex_prev2.size()[0] > tex_prev2.size()[1]
                             || (self.single_first_page && self.current_index == 2)
                         {
@@ -517,17 +538,19 @@ impl Viewer {
                 any_active = true;
                 let frame_delay = gif.frames[gif.current_frame].1;
                 let elapsed = gif.last_frame_time.elapsed();
-                
+
                 if elapsed >= frame_delay {
                     gif.current_frame = (gif.current_frame + 1) % gif.frames.len();
                     gif.last_frame_time = std::time::Instant::now();
-                    
+
                     if slot < self.textures.len() {
                         self.textures[slot] = gif.frames[gif.current_frame].0.clone();
                     }
                 }
 
-                let remaining_delay = frame_delay.checked_sub(gif.last_frame_time.elapsed()).unwrap_or(std::time::Duration::ZERO);
+                let remaining_delay = frame_delay
+                    .checked_sub(gif.last_frame_time.elapsed())
+                    .unwrap_or(std::time::Duration::ZERO);
                 if remaining_delay < min_remaining_delay {
                     min_remaining_delay = remaining_delay;
                 }
@@ -560,17 +583,34 @@ impl Viewer {
                 (&img0, &img1)
             };
 
-            let mut combined = image::RgbaImage::from_pixel(
-                left.width() + right.width(),
-                left.height().max(right.height()),
-                image::Rgba([0, 0, 0, 255]),
-            );
-            for (x, y, pixel) in left.enumerate_pixels() {
-                combined.put_pixel(x, y, *pixel);
-            }
-            for (x, y, pixel) in right.enumerate_pixels() {
-                combined.put_pixel(left.width() + x, y, *pixel);
-            }
+            let combined = if left.height() != right.height() {
+                let new_width =
+                    (right.width() as f32 * (left.height() as f32 / right.height() as f32)) as u32;
+                let resized_right = image::imageops::resize(
+                    right,
+                    new_width,
+                    left.height(),
+                    image::imageops::FilterType::Lanczos3,
+                );
+                let mut combined = image::RgbaImage::new(left.width() + new_width, left.height());
+                for (x, y, pixel) in left.enumerate_pixels() {
+                    combined.put_pixel(x, y, *pixel);
+                }
+                for (x, y, pixel) in resized_right.enumerate_pixels() {
+                    combined.put_pixel(left.width() + x, y, *pixel);
+                }
+                combined
+            } else {
+                let mut combined =
+                    image::RgbaImage::new(left.width() + right.width(), left.height());
+                for (x, y, pixel) in left.enumerate_pixels() {
+                    combined.put_pixel(x, y, *pixel);
+                }
+                for (x, y, pixel) in right.enumerate_pixels() {
+                    combined.put_pixel(left.width() + x, y, *pixel);
+                }
+                combined
+            };
 
             Ok((
                 combined.width() as usize,

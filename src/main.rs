@@ -223,13 +223,22 @@ impl eframe::App for MangaApp {
             self.reset_view();
             ctx.request_repaint();
         }
-        let copy_triggered = input.events.iter().any(|e| matches!(e, egui::Event::Copy))
-            || (input.modifiers.ctrl && input.key_pressed(egui::Key::C));
+        let copy_triggered = ctx.input_mut(|i| {
+            i.events.iter().any(|e| matches!(e, egui::Event::Copy))
+                || i.consume_key(egui::Modifiers::CTRL, egui::Key::C)
+        });
         if copy_triggered {
             self.copy_image();
-        }
-        if !input.modifiers.ctrl && input.key_pressed(egui::Key::C) {
+        } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::C)) {
             self.viewer.single_first_page = !self.viewer.single_first_page;
+            if self.viewer.two_page_mode && self.viewer.current_index > 0 {
+                if self.viewer.single_first_page {
+                    self.viewer.current_index = (self.viewer.current_index + 1)
+                        .min(self.viewer.total_pages.saturating_sub(1));
+                } else {
+                    self.viewer.current_index = self.viewer.current_index.saturating_sub(1);
+                }
+            }
             self.viewer.save_settings(self.click_to_turn);
             let _ = self.viewer.load_texture(ctx);
             self.reset_view();
