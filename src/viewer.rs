@@ -174,19 +174,7 @@ impl Viewer {
         let parent = history_path.parent().unwrap_or_else(|| Path::new(""));
         let _ = fs::create_dir_all(parent);
 
-        let mut history = Vec::new();
-        if let Ok(content) = fs::read_to_string(&history_path) {
-            for line in content.lines() {
-                if let Some((idx_str, path_str)) = line.split_once('|') {
-                    if let Ok(idx) = idx_str.parse::<usize>() {
-                        let path = PathBuf::from(path_str);
-                        if path.exists() {
-                            history.push((idx, path));
-                        }
-                    }
-                }
-            }
-        }
+        let mut history = Self::load_history();
 
         // Remove old entry for same path
         history.retain(|(_, path)| path != current_path);
@@ -491,9 +479,7 @@ show_hud={}\n",
                 } else if self.current_index >= 2 {
                     if let Ok((tex_prev2, _)) = self.get_or_decode_page(self.current_index - 2, ctx)
                     {
-                        if tex_prev2.size()[0] > tex_prev2.size()[1]
-                            || (self.single_first_page && self.current_index == 2)
-                        {
+                        if tex_prev2.size()[0] > tex_prev2.size()[1] {
                             step = 1;
                         } else {
                             step = 2;
@@ -524,7 +510,11 @@ show_hud={}\n",
                     });
 
                 if is_archive {
-                    let archive_name = archive.path.file_name().unwrap().to_string_lossy();
+                    let archive_name = archive
+                        .path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy();
                     title = format!("BenzView - {} ({})", archive_name, name);
                 } else {
                     title = format!("BenzView - {}", name);

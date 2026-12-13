@@ -150,18 +150,19 @@ impl ArchiveReader {
 
         walk_dir(path, &mut entries, recursive)?;
 
-        // Natural sort the paths
-        entries.sort_by(|a, b| {
-            let a_str = match a {
-                ImageEntry::File(p) => p.to_string_lossy(),
-                _ => std::borrow::Cow::Borrowed(""),
-            };
-            let b_str = match b {
-                ImageEntry::File(p) => p.to_string_lossy(),
-                _ => std::borrow::Cow::Borrowed(""),
-            };
-            compare_str(a_str.to_lowercase(), b_str.to_lowercase())
-        });
+        // Natural sort the paths without allocating inside the comparator
+        let mut keyed: Vec<(String, ImageEntry)> = entries
+            .into_iter()
+            .map(|e| {
+                let key = match &e {
+                    ImageEntry::File(p) => p.to_string_lossy().to_lowercase(),
+                    _ => String::new(),
+                };
+                (key, e)
+            })
+            .collect();
+        keyed.sort_by(|a, b| compare_str(&a.0, &b.0));
+        entries = keyed.into_iter().map(|(_, e)| e).collect();
 
         Ok(entries)
     }

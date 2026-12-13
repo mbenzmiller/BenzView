@@ -130,12 +130,13 @@ impl MangaApp {
 
     fn toggle_cover_offset(&mut self, ctx: &egui::Context) {
         self.viewer.single_first_page = !self.viewer.single_first_page;
-        if self.viewer.two_page_mode && self.viewer.current_index > 0 {
-            if self.viewer.single_first_page && self.viewer.current_index % 2 == 0 {
-                self.viewer.current_index -= 1;
-            } else if !self.viewer.single_first_page && self.viewer.current_index % 2 == 1 {
-                self.viewer.current_index -= 1;
-            }
+        self.apply_cover_offset(ctx);
+    }
+    fn apply_cover_offset(&mut self, ctx: &egui::Context) {
+        let idx = self.viewer.current_index;
+        if idx > 0 && self.viewer.two_page_mode && (self.viewer.single_first_page == (idx % 2 == 0))
+        {
+            self.viewer.current_index -= 1;
         }
         self.viewer.save_settings(self.click_to_turn, self.show_hud);
         let _ = self.viewer.load_texture(ctx);
@@ -252,10 +253,8 @@ impl eframe::App for MangaApp {
             self.reset_view();
             ctx.request_repaint();
         }
-        let copy_triggered = ctx.input_mut(|i| {
-            i.events.iter().any(|e| matches!(e, egui::Event::Copy))
-                || i.consume_key(egui::Modifiers::CTRL, egui::Key::C)
-        });
+        let copy_triggered = input.events.iter().any(|e| matches!(e, egui::Event::Copy))
+            || (input.modifiers.ctrl && !input.modifiers.alt && input.key_pressed(egui::Key::C));
         if copy_triggered {
             self.copy_image();
         } else if input.key_pressed(egui::Key::C) && !input.modifiers.ctrl && !input.modifiers.alt {
@@ -369,8 +368,7 @@ impl eframe::App for MangaApp {
                         .checkbox(&mut self.viewer.single_first_page, "Cover Page Offset [C]")
                         .changed()
                     {
-                        self.viewer.single_first_page = !self.viewer.single_first_page;
-                        self.toggle_cover_offset(ctx);
+                        self.apply_cover_offset(ctx);
                     }
                     if ui
                         .add_enabled(
@@ -387,6 +385,8 @@ impl eframe::App for MangaApp {
                         .changed()
                     {
                         self.viewer.save_settings(self.click_to_turn, self.show_hud);
+                        let _ = self.viewer.load_texture(ctx);
+                        ctx.request_repaint();
                     }
                     ui.separator();
                     ui.menu_button("Fit Mode [W]", |ui| {
@@ -687,7 +687,10 @@ impl eframe::App for MangaApp {
             }
         });
 
-        if !self.viewer.textures.is_empty() && self.is_scrubber_visible {
+        if !self.viewer.textures.is_empty()
+            && self.viewer.total_pages > 1
+            && self.is_scrubber_visible
+        {
             egui::Area::new(egui::Id::new("bottom_scrubber"))
                 .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -12.0))
                 .show(ctx, |ui| {
