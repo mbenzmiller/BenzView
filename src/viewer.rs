@@ -583,34 +583,25 @@ impl Viewer {
                 (&img0, &img1)
             };
 
-            let combined = if left.height() != right.height() {
-                let new_width =
-                    (right.width() as f32 * (left.height() as f32 / right.height() as f32)) as u32;
-                let resized_right = image::imageops::resize(
-                    right,
-                    new_width,
-                    left.height(),
-                    image::imageops::FilterType::Lanczos3,
-                );
-                let mut combined = image::RgbaImage::new(left.width() + new_width, left.height());
-                for (x, y, pixel) in left.enumerate_pixels() {
-                    combined.put_pixel(x, y, *pixel);
-                }
-                for (x, y, pixel) in resized_right.enumerate_pixels() {
-                    combined.put_pixel(left.width() + x, y, *pixel);
-                }
-                combined
-            } else {
-                let mut combined =
-                    image::RgbaImage::new(left.width() + right.width(), left.height());
-                for (x, y, pixel) in left.enumerate_pixels() {
-                    combined.put_pixel(x, y, *pixel);
-                }
-                for (x, y, pixel) in right.enumerate_pixels() {
-                    combined.put_pixel(left.width() + x, y, *pixel);
-                }
-                combined
-            };
+            let right_img: std::borrow::Cow<image::RgbaImage> =
+                if left.height() != right.height() && right.height() > 0 {
+                    let new_width = ((right.width() as f32
+                        * (left.height() as f32 / right.height() as f32))
+                        .round() as u32)
+                        .max(1);
+                    std::borrow::Cow::Owned(image::imageops::resize(
+                        right,
+                        new_width,
+                        left.height(),
+                        image::imageops::FilterType::Lanczos3,
+                    ))
+                } else {
+                    std::borrow::Cow::Borrowed(right)
+                };
+            let mut combined =
+                image::RgbaImage::new(left.width() + right_img.width(), left.height());
+            image::imageops::overlay(&mut combined, left, 0, 0);
+            image::imageops::overlay(&mut combined, &*right_img, left.width() as i64, 0);
 
             Ok((
                 combined.width() as usize,

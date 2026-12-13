@@ -128,6 +128,22 @@ impl MangaApp {
         }
     }
 
+    fn toggle_cover_offset(&mut self, ctx: &egui::Context) {
+        self.viewer.single_first_page = !self.viewer.single_first_page;
+        if self.viewer.two_page_mode && self.viewer.current_index > 0 {
+            if self.viewer.single_first_page {
+                self.viewer.current_index =
+                    (self.viewer.current_index + 1).min(self.viewer.total_pages.saturating_sub(1));
+            } else {
+                self.viewer.current_index = self.viewer.current_index.saturating_sub(1);
+            }
+        }
+        self.viewer.save_settings(self.click_to_turn);
+        let _ = self.viewer.load_texture(ctx);
+        self.reset_view();
+        ctx.request_repaint();
+    }
+
     fn reset_view(&mut self) {
         self.zoom = 1.0;
         self.pan = egui::Vec2::ZERO;
@@ -230,19 +246,7 @@ impl eframe::App for MangaApp {
         if copy_triggered {
             self.copy_image();
         } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::C)) {
-            self.viewer.single_first_page = !self.viewer.single_first_page;
-            if self.viewer.two_page_mode && self.viewer.current_index > 0 {
-                if self.viewer.single_first_page {
-                    self.viewer.current_index = (self.viewer.current_index + 1)
-                        .min(self.viewer.total_pages.saturating_sub(1));
-                } else {
-                    self.viewer.current_index = self.viewer.current_index.saturating_sub(1);
-                }
-            }
-            self.viewer.save_settings(self.click_to_turn);
-            let _ = self.viewer.load_texture(ctx);
-            self.reset_view();
-            ctx.request_repaint();
+            self.toggle_cover_offset(ctx);
         }
         if input.key_pressed(egui::Key::R) {
             self.viewer.is_rtl = !self.viewer.is_rtl;
@@ -345,10 +349,8 @@ impl eframe::App for MangaApp {
                         .checkbox(&mut self.viewer.single_first_page, "Cover Page Offset [C]")
                         .changed()
                     {
-                        let _ = self.viewer.load_texture(ctx);
-                        self.reset_view();
-                        ctx.request_repaint();
-                        self.viewer.save_settings(self.click_to_turn);
+                        self.viewer.single_first_page = !self.viewer.single_first_page;
+                        self.toggle_cover_offset(ctx);
                     }
                     if ui
                         .checkbox(&mut self.viewer.is_rtl, "Manga Mode (RTL) [R]")
