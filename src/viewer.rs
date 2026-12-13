@@ -206,8 +206,13 @@ impl Viewer {
             let _ = fs::create_dir_all(parent);
         }
         let content = format!(
-            "is_rtl={}\ntwo_page_mode={}\nsingle_first_page={}\nsave_history_enabled={}\nclick_to_turn={}
-show_hud={}\n",
+            "is_rtl={}
+two_page_mode={}
+single_first_page={}
+save_history_enabled={}
+click_to_turn={}
+show_hud={}
+",
             self.is_rtl,
             self.two_page_mode,
             self.single_first_page,
@@ -233,7 +238,7 @@ show_hud={}\n",
                         continue;
                     };
                     let val = val.trim();
-                    match key {
+                    match key.trim() {
                         "is_rtl" => is_rtl = val == "true",
                         "two_page_mode" => two_page_mode = val == "true",
                         "single_first_page" => single_first_page = val == "true",

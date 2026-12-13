@@ -30,6 +30,7 @@ struct MangaApp {
     fit_mode: FitMode,
     status_toast: Option<(String, Instant)>,
     clipboard: Option<arboard::Clipboard>,
+    copy_rx: Option<std::sync::mpsc::Receiver<Result<(usize, usize, Vec<u8>), String>>>,
 }
 
 impl MangaApp {
@@ -51,6 +52,7 @@ impl MangaApp {
 
             status_toast: None,
             clipboard: arboard::Clipboard::new().ok(),
+            copy_rx: None,
         };
 
         if let Some(path_arg) = std::env::args().nth(1) {
@@ -86,34 +88,27 @@ impl MangaApp {
             self.load_path(path, ctx);
         }
     }
-    fn copy_image(&mut self) {
-        match self.viewer.get_current_image_rgba(self.rotation_quarters) {
-            Ok((width, height, bytes)) => {
-                if self.clipboard.is_none() {
-                    self.clipboard = arboard::Clipboard::new().ok();
-                }
-                if let Some(cb) = &mut self.clipboard {
-                    let img = arboard::ImageData {
-                        width,
-                        height,
-                        bytes: std::borrow::Cow::Owned(bytes),
-                    };
-                    match cb.set_image(img) {
-                        Ok(_) => {
-                            self.status_toast =
-                                Some(("Copied image to clipboard!".to_string(), Instant::now()))
-                        }
-                        Err(e) => {
-                            self.status_toast =
-                                Some((format!("Clipboard error: {}", e), Instant::now()))
-                        }
-                    }
-                } else {
-                    self.status_toast = Some(("Clipboard unavailable".to_string(), Instant::now()));
-                }
-            }
-            Err(e) => self.status_toast = Some((format!("Copy failed: {}", e), Instant::now())),
-        }
+    fn copy_image(&mut self, ctx: &egui::Context) {
+        let Some(archive) = self.viewer.archive.clone() else {
+            self.status_toast = Some(("No archive loaded".to_string(), Instant::now()));
+            return;
+        };
+        let index = self.viewer.current_index;
+        let is_two_page = self.viewer.textures.len() == 2 && index + 1 < self.viewer.total_pages;
+        let is_rtl = self.viewer.is_rtl;
+        let rot = self.rotation_quarters;
+        let ctx_clone = ctx.clone();
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.copy_rx = Some(rx);
+        self.status_toast = Some(("Copying image...".to_string(), Instant::now()));
+
+        std::thread::spawn(move || {
+            let res =
+                crate::viewer::Viewer::build_image_rgba(&archive, index, is_two_page, is_rtl, rot);
+            let _ = tx.send(res);
+            ctx_clone.request_repaint();
+        });
     }
 
     fn load_path(&mut self, path: std::path::PathBuf, ctx: &egui::Context) {
@@ -169,6 +164,43 @@ impl eframe::App for MangaApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.viewer.poll_decoded(ctx);
         self.viewer.update_animation(ctx);
+        if let Some(rx) = &self.copy_rx {
+            if let Ok(res) = rx.try_recv() {
+                self.copy_rx = None;
+                match res {
+                    Ok((width, height, bytes)) => {
+                        if self.clipboard.is_none() {
+                            self.clipboard = arboard::Clipboard::new().ok();
+                        }
+                        if let Some(cb) = &mut self.clipboard {
+                            let img = arboard::ImageData {
+                                width,
+                                height,
+                                bytes: std::borrow::Cow::Owned(bytes),
+                            };
+                            match cb.set_image(img) {
+                                Ok(_) => {
+                                    self.status_toast = Some((
+                                        "Copied image to clipboard!".to_string(),
+                                        Instant::now(),
+                                    ))
+                                }
+                                Err(e) => {
+                                    self.status_toast =
+                                        Some((format!("Clipboard error: {}", e), Instant::now()))
+                                }
+                            }
+                        } else {
+                            self.status_toast =
+                                Some(("Clipboard unavailable".to_string(), Instant::now()));
+                        }
+                    }
+                    Err(e) => {
+                        self.status_toast = Some((format!("Copy failed: {}", e), Instant::now()))
+                    }
+                }
+            }
+        }
         let input = ctx.input(|i| i.clone());
 
         for file in &input.raw.dropped_files {
@@ -256,7 +288,7 @@ impl eframe::App for MangaApp {
         let copy_triggered = input.events.iter().any(|e| matches!(e, egui::Event::Copy))
             || (input.modifiers.ctrl && !input.modifiers.alt && input.key_pressed(egui::Key::C));
         if copy_triggered {
-            self.copy_image();
+            self.copy_image(ctx);
         } else if input.key_pressed(egui::Key::C) && !input.modifiers.ctrl && !input.modifiers.alt {
             if input.modifiers.shift {
                 self.shift_spread_pairing(ctx);
@@ -312,7 +344,7 @@ impl eframe::App for MangaApp {
                         ui.close_menu();
                     }
                     if ui.button("Copy Image [Ctrl+C]").clicked() {
-                        self.copy_image();
+                        self.copy_image(ctx);
                         ui.close_menu();
                     }
                     ui.menu_button("Recent", |ui| {
