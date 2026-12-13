@@ -87,7 +87,7 @@ impl MangaApp {
         }
     }
     fn copy_image(&mut self) {
-        match self.viewer.get_current_image_rgba() {
+        match self.viewer.get_current_image_rgba(self.rotation_quarters) {
             Ok((width, height, bytes)) => {
                 if self.clipboard.is_none() {
                     self.clipboard = arboard::Clipboard::new().ok();

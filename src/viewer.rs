@@ -562,7 +562,10 @@ impl Viewer {
         }
     }
 
-    pub fn get_current_image_rgba(&self) -> Result<(usize, usize, Vec<u8>), String> {
+    pub fn get_current_image_rgba(
+        &self,
+        rotation_quarters: u8,
+    ) -> Result<(usize, usize, Vec<u8>), String> {
         let archive = self.archive.as_ref().ok_or("No archive loaded")?;
         let bytes0 = archive
             .read_entry_bytes(self.current_index)
@@ -570,7 +573,7 @@ impl Viewer {
         let dyn_img0 = image::load_from_memory(&bytes0).map_err(|e| e.to_string())?;
         let img0 = dyn_img0.to_rgba8();
 
-        if self.textures.len() == 2 && self.current_index + 1 < self.total_pages {
+        let final_img = if self.textures.len() == 2 && self.current_index + 1 < self.total_pages {
             let bytes1 = archive
                 .read_entry_bytes(self.current_index + 1)
                 .map_err(|e| e.to_string())?;
@@ -603,17 +606,22 @@ impl Viewer {
             image::imageops::overlay(&mut combined, left, 0, 0);
             image::imageops::overlay(&mut combined, &*right_img, left.width() as i64, 0);
 
-            Ok((
-                combined.width() as usize,
-                combined.height() as usize,
-                combined.into_raw(),
-            ))
+            combined
         } else {
-            Ok((
-                img0.width() as usize,
-                img0.height() as usize,
-                img0.into_raw(),
-            ))
-        }
+            img0
+        };
+
+        let final_img = match rotation_quarters % 4 {
+            1 => image::imageops::rotate90(&final_img),
+            2 => image::imageops::rotate180(&final_img),
+            3 => image::imageops::rotate270(&final_img),
+            _ => final_img,
+        };
+
+        Ok((
+            final_img.width() as usize,
+            final_img.height() as usize,
+            final_img.into_raw(),
+        ))
     }
 }
