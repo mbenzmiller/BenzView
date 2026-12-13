@@ -557,66 +557,51 @@ show_hud={}\n",
         }
     }
 
-    pub fn get_current_image_rgba(
-        &self,
-        rotation_quarters: u8,
+    pub fn build_image_rgba(
+        archive: &ArchiveReader,
+        index: usize,
+        is_two_page: bool,
+        is_rtl: bool,
+        rot: u8,
     ) -> Result<(usize, usize, Vec<u8>), String> {
-        let archive = self.archive.as_ref().ok_or("No archive loaded")?;
-        let bytes0 = archive
-            .read_entry_bytes(self.current_index)
-            .map_err(|e| e.to_string())?;
-        let dyn_img0 = image::load_from_memory(&bytes0).map_err(|e| e.to_string())?;
-        let img0 = dyn_img0.to_rgba8();
-
-        let final_img = if self.textures.len() == 2 && self.current_index + 1 < self.total_pages {
-            let bytes1 = archive
-                .read_entry_bytes(self.current_index + 1)
+        let b0 = archive.read_entry_bytes(index).map_err(|e| e.to_string())?;
+        let p0 = image::load_from_memory(&b0)
+            .map_err(|e| e.to_string())?
+            .to_rgba8();
+        let combined = if is_two_page && index + 1 < archive.len() {
+            let b1 = archive
+                .read_entry_bytes(index + 1)
                 .map_err(|e| e.to_string())?;
-            let dyn_img1 = image::load_from_memory(&bytes1).map_err(|e| e.to_string())?;
-            let img1 = dyn_img1.to_rgba8();
-
-            let (left, right) = if self.is_rtl {
-                (&img1, &img0)
+            let p1 = image::load_from_memory(&b1)
+                .map_err(|e| e.to_string())?
+                .to_rgba8();
+            let (l, r) = if is_rtl { (&p1, &p0) } else { (&p0, &p1) };
+            let r_scaled = if l.height() != r.height() && r.height() > 0 {
+                let w = ((r.width() as f32 * (l.height() as f32 / r.height() as f32)).round()
+                    as u32)
+                    .max(1);
+                std::borrow::Cow::Owned(image::imageops::resize(
+                    r,
+                    w,
+                    l.height(),
+                    image::imageops::FilterType::Lanczos3,
+                ))
             } else {
-                (&img0, &img1)
+                std::borrow::Cow::Borrowed(r)
             };
-
-            let right_img: std::borrow::Cow<image::RgbaImage> =
-                if left.height() != right.height() && right.height() > 0 {
-                    let new_width = ((right.width() as f32
-                        * (left.height() as f32 / right.height() as f32))
-                        .round() as u32)
-                        .max(1);
-                    std::borrow::Cow::Owned(image::imageops::resize(
-                        right,
-                        new_width,
-                        left.height(),
-                        image::imageops::FilterType::Lanczos3,
-                    ))
-                } else {
-                    std::borrow::Cow::Borrowed(right)
-                };
-            let mut combined =
-                image::RgbaImage::new(left.width() + right_img.width(), left.height());
-            image::imageops::overlay(&mut combined, left, 0, 0);
-            image::imageops::overlay(&mut combined, &*right_img, left.width() as i64, 0);
-
-            combined
+            let mut canvas = image::RgbaImage::new(l.width() + r_scaled.width(), l.height());
+            image::imageops::overlay(&mut canvas, l, 0, 0);
+            image::imageops::overlay(&mut canvas, &*r_scaled, l.width() as i64, 0);
+            canvas
         } else {
-            img0
+            p0
         };
-
-        let final_img = match rotation_quarters % 4 {
-            1 => image::imageops::rotate90(&final_img),
-            2 => image::imageops::rotate180(&final_img),
-            3 => image::imageops::rotate270(&final_img),
-            _ => final_img,
+        let out = match rot % 4 {
+            1 => image::imageops::rotate90(&combined),
+            2 => image::imageops::rotate180(&combined),
+            3 => image::imageops::rotate270(&combined),
+            _ => combined,
         };
-
-        Ok((
-            final_img.width() as usize,
-            final_img.height() as usize,
-            final_img.into_raw(),
-        ))
+        Ok((out.width() as usize, out.height() as usize, out.into_raw()))
     }
 }
