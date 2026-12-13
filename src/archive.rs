@@ -64,30 +64,30 @@ impl ArchiveReader {
                     })
                 }
                 "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp" => {
-                        let parent = path_buf.parent().unwrap_or_else(|| Path::new("."));
-                        let parent = if parent.as_os_str().is_empty() {
-                            Path::new(".")
-                        } else {
-                            parent
-                        };
-                        let entries = Self::load_from_dir(parent, false)?;
-                        let mut initial_index = 0;
-                        for (i, entry) in entries.iter().enumerate() {
-                            if let ImageEntry::File(p) = entry {
-                                if p.file_name() == path_buf.file_name() {
-                                    initial_index = i;
-                                    break;
-                                }
+                    let parent = path_buf.parent().unwrap_or_else(|| Path::new("."));
+                    let parent = if parent.as_os_str().is_empty() {
+                        Path::new(".")
+                    } else {
+                        parent
+                    };
+                    let entries = Self::load_from_dir(parent, false)?;
+                    let mut initial_index = 0;
+                    for (i, entry) in entries.iter().enumerate() {
+                        if let ImageEntry::File(p) = entry {
+                            if p.file_name() == path_buf.file_name() {
+                                initial_index = i;
+                                break;
                             }
                         }
-                        Ok(Self {
-                            entries,
-                            temp_dir: None,
-                            initial_index,
-                            path: path_buf,
-                            zip_archive: None,
-                        })
                     }
+                    Ok(Self {
+                        entries,
+                        temp_dir: None,
+                        initial_index,
+                        path: path_buf,
+                        zip_archive: None,
+                    })
+                }
                 _ => Err(anyhow::anyhow!("Unknown file extension")),
             }
         }
@@ -232,7 +232,12 @@ impl ArchiveReader {
         match entry {
             ImageEntry::File(path) => Ok(fs::read(path)?),
             ImageEntry::ZipEntry { zip_index, .. } => {
-                let mut archive = self.zip_archive.as_ref().ok_or_else(|| anyhow::anyhow!("No zip archive loaded"))?.lock().unwrap();
+                let mut archive = self
+                    .zip_archive
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("No zip archive loaded"))?
+                    .lock()
+                    .unwrap();
                 let mut file = archive.by_index(*zip_index)?;
                 let mut buffer = Vec::new();
                 file.read_to_end(&mut buffer)?;
