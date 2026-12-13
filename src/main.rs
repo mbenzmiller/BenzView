@@ -89,6 +89,9 @@ impl MangaApp {
         }
     }
     fn copy_image(&mut self, ctx: &egui::Context) {
+        if self.copy_rx.is_some() {
+            return;
+        }
         let Some(archive) = self.viewer.archive.clone() else {
             self.status_toast = Some(("No archive loaded".to_string(), Instant::now()));
             return;
@@ -221,7 +224,7 @@ impl eframe::App for MangaApp {
                 }
             }
         }
-        if self.last_mouse_time.elapsed() > Duration::from_secs(3) {
+        if !self.show_hud && self.last_mouse_time.elapsed() > Duration::from_secs(3) {
             self.is_scrubber_visible = false;
         }
 
