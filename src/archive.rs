@@ -247,9 +247,25 @@ impl ArchiveReader {
     }
 }
 
+fn make_writable_recursive(path: &std::path::Path) {
+    if let Ok(meta) = fs::metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = fs::set_permissions(path, perms);
+        }
+    }
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            make_writable_recursive(&entry.path());
+        }
+    }
+}
+
 impl Drop for ArchiveReader {
     fn drop(&mut self) {
         if let Some(temp_dir) = &self.temp_dir {
+            make_writable_recursive(temp_dir);
             let _ = fs::remove_dir_all(temp_dir);
         }
     }
