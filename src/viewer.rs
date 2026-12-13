@@ -83,7 +83,7 @@ fn decode_to_cpu(archive: &ArchiveReader, index: usize) -> Result<DecodedPayload
 
 impl Viewer {
     pub fn new() -> Self {
-        let (is_rtl, two_page_mode, single_first_page, save_history_enabled, _click_to_turn) =
+        let (is_rtl, two_page_mode, single_first_page, save_history_enabled, _, _) =
             Self::load_settings();
         let (request_tx, request_rx) =
             std::sync::mpsc::channel::<(usize, usize, std::sync::Arc<ArchiveReader>)>();
@@ -210,7 +210,7 @@ impl Viewer {
         Some(path)
     }
 
-    pub fn save_settings(&self, click_to_turn: bool) {
+    pub fn save_settings(&self, click_to_turn: bool, show_hud: bool) {
         let Some(path) = Self::get_settings_path() else {
             return;
         };
@@ -218,22 +218,25 @@ impl Viewer {
             let _ = fs::create_dir_all(parent);
         }
         let content = format!(
-            "is_rtl={}\ntwo_page_mode={}\nsingle_first_page={}\nsave_history_enabled={}\nclick_to_turn={}\n",
+            "is_rtl={}\ntwo_page_mode={}\nsingle_first_page={}\nsave_history_enabled={}\nclick_to_turn={}
+show_hud={}\n",
             self.is_rtl,
             self.two_page_mode,
             self.single_first_page,
             self.save_history_enabled,
-            click_to_turn
+            click_to_turn,
+            show_hud
         );
         let _ = fs::write(path, content);
     }
 
-    pub fn load_settings() -> (bool, bool, bool, bool, bool) {
+    pub fn load_settings() -> (bool, bool, bool, bool, bool, bool) {
         let mut is_rtl = true;
         let mut two_page_mode = false;
         let mut single_first_page = true;
         let mut save_history_enabled = true;
         let mut click_to_turn = true;
+        let mut show_hud = true;
 
         if let Some(path) = Self::get_settings_path() {
             if let Ok(content) = fs::read_to_string(path) {
@@ -248,6 +251,7 @@ impl Viewer {
                         "single_first_page" => single_first_page = val == "true",
                         "save_history_enabled" => save_history_enabled = val == "true",
                         "click_to_turn" => click_to_turn = val == "true",
+                        "show_hud" => show_hud = val == "true",
                         _ => {}
                     }
                 }
@@ -259,6 +263,7 @@ impl Viewer {
             single_first_page,
             save_history_enabled,
             click_to_turn,
+            show_hud,
         )
     }
 

@@ -34,13 +34,13 @@ struct MangaApp {
 
 impl MangaApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let (_, _, _, _, click_to_turn) = Viewer::load_settings();
+        let (_, _, _, _, click_to_turn, show_hud) = Viewer::load_settings();
         let mut app = Self {
             viewer: Viewer::new(),
-            show_hud: true,
+            show_hud,
             zoom: 1.0,
             pan: egui::Vec2::ZERO,
-            is_scrubber_visible: true,
+            is_scrubber_visible: show_hud,
             last_mouse_time: Instant::now(),
             is_fullscreen: false,
             show_help: false,
@@ -137,7 +137,7 @@ impl MangaApp {
                 self.viewer.current_index -= 1;
             }
         }
-        self.viewer.save_settings(self.click_to_turn);
+        self.viewer.save_settings(self.click_to_turn, self.show_hud);
         let _ = self.viewer.load_texture(ctx);
         self.reset_view();
         ctx.request_repaint();
@@ -237,7 +237,7 @@ impl eframe::App for MangaApp {
         }
         if input.key_pressed(egui::Key::Num2) {
             self.viewer.two_page_mode = !self.viewer.two_page_mode;
-            self.viewer.save_settings(self.click_to_turn);
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
             let _ = self.viewer.load_texture(ctx);
             self.reset_view();
             ctx.request_repaint();
@@ -267,7 +267,7 @@ impl eframe::App for MangaApp {
         }
         if input.key_pressed(egui::Key::R) {
             self.viewer.is_rtl = !self.viewer.is_rtl;
-            self.viewer.save_settings(self.click_to_turn);
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
             let _ = self.viewer.load_texture(ctx);
             ctx.request_repaint();
         }
@@ -280,6 +280,7 @@ impl eframe::App for MangaApp {
         if input.key_pressed(egui::Key::H) {
             self.show_hud = !self.show_hud;
             self.is_scrubber_visible = self.show_hud;
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
         }
         if input.key_pressed(egui::Key::F) {
             self.is_fullscreen = !self.is_fullscreen;
@@ -293,11 +294,11 @@ impl eframe::App for MangaApp {
         }
         if input.key_pressed(egui::Key::M) {
             self.click_to_turn = !self.click_to_turn;
-            self.viewer.save_settings(self.click_to_turn);
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
         }
         if input.key_pressed(egui::Key::S) {
             self.viewer.save_history_enabled = !self.viewer.save_history_enabled;
-            self.viewer.save_settings(self.click_to_turn);
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
         }
 
         egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
@@ -362,7 +363,7 @@ impl eframe::App for MangaApp {
                         let _ = self.viewer.load_texture(ctx);
                         self.reset_view();
                         ctx.request_repaint();
-                        self.viewer.save_settings(self.click_to_turn);
+                        self.viewer.save_settings(self.click_to_turn, self.show_hud);
                     }
                     if ui
                         .checkbox(&mut self.viewer.single_first_page, "Cover Page Offset [C]")
@@ -385,7 +386,7 @@ impl eframe::App for MangaApp {
                         .checkbox(&mut self.viewer.is_rtl, "Manga Mode (RTL) [R]")
                         .changed()
                     {
-                        self.viewer.save_settings(self.click_to_turn);
+                        self.viewer.save_settings(self.click_to_turn, self.show_hud);
                     }
                     ui.separator();
                     ui.menu_button("Fit Mode [W]", |ui| {
@@ -436,6 +437,7 @@ impl eframe::App for MangaApp {
                     ui.separator();
                     if ui.checkbox(&mut self.show_hud, "Show HUD [H]").changed() {
                         self.is_scrubber_visible = self.show_hud;
+                        self.viewer.save_settings(self.click_to_turn, self.show_hud);
                     }
                 });
                 ui.menu_button("Preferences", |ui| {
@@ -443,7 +445,7 @@ impl eframe::App for MangaApp {
                         .checkbox(&mut self.click_to_turn, "Click-to-Turn Page [M]")
                         .changed()
                     {
-                        self.viewer.save_settings(self.click_to_turn);
+                        self.viewer.save_settings(self.click_to_turn, self.show_hud);
                     }
                     if ui
                         .checkbox(
@@ -452,7 +454,7 @@ impl eframe::App for MangaApp {
                         )
                         .changed()
                     {
-                        self.viewer.save_settings(self.click_to_turn);
+                        self.viewer.save_settings(self.click_to_turn, self.show_hud);
                     }
                 });
                 if ui.button("Shortcuts [F1]").clicked() {
