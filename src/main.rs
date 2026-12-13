@@ -502,6 +502,7 @@ impl eframe::App for MangaApp {
                 } else {
                     tex_size
                 };
+                let eff_size = egui::vec2(eff_size.x.max(1.0), eff_size.y.max(1.0));
                 let scale = match self.fit_mode {
                     FitMode::Window => (rect.width() / eff_size.x).min(rect.height() / eff_size.y),
                     FitMode::Width => rect.width() / eff_size.x,
@@ -541,6 +542,7 @@ impl eframe::App for MangaApp {
                     raw_max_h
                 };
 
+                let (eff_w, eff_h) = (eff_w.max(1.0), eff_h.max(1.0));
                 let scale = match self.fit_mode {
                     FitMode::Window => (rect.width() / eff_w).min(rect.height() / eff_h),
                     FitMode::Width => rect.width() / eff_w,
