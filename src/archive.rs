@@ -119,6 +119,14 @@ impl ArchiveReader {
         Ok((entries, temp_dir))
     }
 
+    fn sort_weight(s: &str) -> u8 {
+        match s.chars().next() {
+            Some(c) if c.is_ascii_digit() => 1,
+            Some(c) if c.is_alphabetic() => 2,
+            _ => 0,
+        }
+    }
+
     fn load_from_dir(path: &Path, recursive: bool) -> Result<Vec<ImageEntry>> {
         let mut entries = Vec::new();
 
@@ -150,19 +158,28 @@ impl ArchiveReader {
 
         walk_dir(path, &mut entries, recursive)?;
 
-        // Natural sort the paths without allocating inside the comparator
-        let mut keyed: Vec<(String, ImageEntry)> = entries
+        // Sort by filename (then full path) with Dolphin order: symbols -> numbers -> letters
+        let mut keyed: Vec<(u8, String, String, ImageEntry)> = entries
             .into_iter()
             .map(|e| {
-                let key = match &e {
-                    ImageEntry::File(p) => p.to_string_lossy().to_lowercase(),
-                    _ => String::new(),
+                let (name_key, path_key) = match &e {
+                    ImageEntry::File(p) => (
+                        p.file_name()
+                            .map(|n| n.to_string_lossy().to_lowercase())
+                            .unwrap_or_default(),
+                        p.to_string_lossy().to_lowercase(),
+                    ),
+                    _ => (String::new(), String::new()),
                 };
-                (key, e)
+                (Self::sort_weight(&name_key), name_key, path_key, e)
             })
             .collect();
-        keyed.sort_by(|a, b| compare_str(&a.0, &b.0));
-        entries = keyed.into_iter().map(|(_, e)| e).collect();
+        keyed.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| compare_str(&a.1, &b.1))
+                .then_with(|| compare_str(&a.2, &b.2))
+        });
+        entries = keyed.into_iter().map(|(_, _, _, e)| e).collect();
 
         Ok(entries)
     }
@@ -199,8 +216,23 @@ impl ArchiveReader {
             }
         }
 
-        // Sort names naturally
-        file_names.sort_by(|a, b| compare_str(a.1.to_lowercase(), b.1.to_lowercase()));
+        // Sort names naturally with Dolphin order: symbols -> numbers -> letters
+        file_names.sort_by(|a, b| {
+            let name_a =
+                a.1.rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or(&a.1)
+                    .to_lowercase();
+            let name_b =
+                b.1.rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or(&b.1)
+                    .to_lowercase();
+            Self::sort_weight(&name_a)
+                .cmp(&Self::sort_weight(&name_b))
+                .then_with(|| compare_str(&name_a, &name_b))
+                .then_with(|| compare_str(&a.1.to_lowercase(), &b.1.to_lowercase()))
+        });
 
         for (idx, name) in file_names {
             entries.push(ImageEntry::ZipEntry {
