@@ -20,6 +20,7 @@ struct MangaApp {
     show_hud: bool,
     zoom: f32,
     pan: egui::Vec2,
+    max_vertical_pan: f32,
     is_scrubber_visible: bool,
     last_mouse_time: Instant,
     is_fullscreen: bool,
@@ -41,6 +42,7 @@ impl MangaApp {
             show_hud,
             zoom: 1.0,
             pan: egui::Vec2::ZERO,
+            max_vertical_pan: 0.0,
             is_scrubber_visible: show_hud,
             last_mouse_time: Instant::now(),
             is_fullscreen: false,
@@ -232,18 +234,27 @@ impl eframe::App for MangaApp {
             if input.modifiers.ctrl || self.zoom > 1.05 {
                 let zoom_delta = (input.raw_scroll_delta.y * 0.0015).exp();
                 self.zoom = (self.zoom * zoom_delta).clamp(0.1, 10.0);
-            } else {
-                if input.raw_scroll_delta.y < 0.0 {
-                    // Scroll down -> next page
+            } else if self.max_vertical_pan > 1.0 {
+                let limit = self.max_vertical_pan;
+                let dy = input.raw_scroll_delta.y * 1.5;
+                if dy < 0.0 && self.pan.y <= -limit + 1.0 {
                     self.viewer.next_page(ctx);
                     self.reset_view();
-                    ctx.request_repaint();
-                } else {
-                    // Scroll up -> prev page
+                } else if dy > 0.0 && self.pan.y >= limit - 1.0 {
                     self.viewer.prev_page(ctx);
                     self.reset_view();
-                    ctx.request_repaint();
+                } else {
+                    self.pan.y = (self.pan.y + dy).clamp(-limit, limit);
                 }
+                ctx.request_repaint();
+            } else if input.raw_scroll_delta.y < 0.0 {
+                self.viewer.next_page(ctx);
+                self.reset_view();
+                ctx.request_repaint();
+            } else {
+                self.viewer.prev_page(ctx);
+                self.reset_view();
+                ctx.request_repaint();
             }
         }
 
@@ -543,6 +554,7 @@ impl eframe::App for MangaApp {
             }
 
             let mut page_rects: Vec<(egui::TextureId, egui::Rect, egui::Rect)> = Vec::new();
+            self.max_vertical_pan = 0.0;
             let tex_count = self.viewer.textures.len();
             let is_sideways = self.rotation_quarters % 2 == 1;
             let rot_angle = (self.rotation_quarters as f32) * std::f32::consts::FRAC_PI_2;
@@ -578,10 +590,13 @@ impl eframe::App for MangaApp {
 
                 let unrotated_size = tex_size * scale;
                 let visual_size = eff_size * scale;
-                let mut center = rect.center() + self.pan;
-                if self.pan == egui::Vec2::ZERO && visual_size.y > rect.height() {
-                    center.y = rect.min.y + visual_size.y / 2.0;
+                if visual_size.y > rect.height() {
+                    self.max_vertical_pan = (visual_size.y - rect.height()) * 0.5;
+                    if self.pan == egui::Vec2::ZERO {
+                        self.pan.y = self.max_vertical_pan;
+                    }
                 }
+                let center = rect.center() + self.pan;
 
                 let unrotated_rect = egui::Rect::from_center_size(center, unrotated_size);
                 let visual_rect = egui::Rect::from_center_size(center, visual_size);
