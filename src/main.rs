@@ -146,14 +146,11 @@ impl MangaApp {
 
     fn shift_spread_pairing(&mut self, ctx: &egui::Context) {
         if self.viewer.two_page_mode && self.viewer.total_pages > 1 {
-            if self.viewer.current_index > 0 {
-                self.viewer.current_index -= 1;
+            self.viewer.current_index = if self.viewer.current_index > 0 {
+                self.viewer.current_index - 1
             } else {
-                self.viewer.current_index = 1;
-            }
-            self.viewer.single_first_page = !self.viewer.single_first_page;
-            self.viewer.save_settings(self.click_to_turn, self.show_hud);
-
+                1
+            };
             let _ = self.viewer.load_texture(ctx);
             self.viewer.save_history();
             self.reset_view();
