@@ -341,6 +341,9 @@ show_hud={}
         if self.current_index > 0 {
             preload_indices.push(self.current_index.saturating_sub(1));
         }
+        if self.current_index > 1 {
+            preload_indices.push(self.current_index.saturating_sub(2));
+        }
 
         for &idx in &preload_indices {
             if idx < self.total_pages
@@ -413,7 +416,7 @@ show_hud={}
     pub fn poll_decoded(&mut self, ctx: &egui::Context) {
         while let Ok((gen, idx, res)) = self.result_rx.try_recv() {
             self.in_flight.remove(&(gen, idx));
-            if gen != self.generation {
+            if gen != self.generation || idx.abs_diff(self.current_index) > 4 {
                 continue;
             }
             if let Ok(payload) = res {

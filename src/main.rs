@@ -300,7 +300,9 @@ impl eframe::App for MangaApp {
             ctx.request_repaint();
         }
         let copy_triggered = input.events.iter().any(|e| matches!(e, egui::Event::Copy))
-            || (input.modifiers.ctrl && !input.modifiers.alt && input.key_pressed(egui::Key::C));
+            || ((input.modifiers.ctrl || input.modifiers.command)
+                && !input.modifiers.alt
+                && input.key_pressed(egui::Key::C));
         if copy_triggered {
             self.copy_image(ctx);
         } else if input.key_pressed(egui::Key::C) && !input.modifiers.ctrl && !input.modifiers.alt {
@@ -325,7 +327,11 @@ impl eframe::App for MangaApp {
         }
         if input.key_pressed(egui::Key::H) {
             self.show_hud = !self.show_hud;
-            self.is_scrubber_visible = self.show_hud;
+            if self.show_hud {
+                self.is_scrubber_visible = true;
+            } else {
+                self.last_mouse_time = Instant::now();
+            }
             self.viewer.save_settings(self.click_to_turn, self.show_hud);
         }
         if input.key_pressed(egui::Key::F) {

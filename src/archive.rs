@@ -107,6 +107,7 @@ impl ArchiveReader {
         let output = Command::new("7z")
             .arg("x")
             .arg("-y")
+            .arg("-p")
             .arg(path)
             .arg(format!("-o{}", temp_dir.display()))
             .output()?;
