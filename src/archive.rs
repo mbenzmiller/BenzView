@@ -134,13 +134,16 @@ impl ArchiveReader {
             for entry in fs::read_dir(dir)? {
                 let entry = entry?;
                 let path = entry.path();
-                if path.is_dir() && recursive {
-                    walk_dir(&path, entries, recursive)?;
-                } else if !path.is_dir() {
+                if path.is_dir() {
+                    if recursive {
+                        let _ = walk_dir(&path, entries, recursive);
+                    }
+                } else if path.is_file() {
                     let ext = path
                         .extension()
                         .and_then(|s| s.to_str())
                         .unwrap_or("")
+                        .trim()
                         .to_lowercase();
                     if ext == "jpg"
                         || ext == "jpeg"

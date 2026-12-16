@@ -473,28 +473,29 @@ show_hud={}
             return;
         }
 
-        let step = if !self.two_page_mode || (self.single_first_page && self.current_index == 1) {
+        let step = if !self.two_page_mode
+            || self.current_index == 1
+            || (self.single_first_page && self.current_index == 2)
+        {
             1
         } else {
-            // two_page_mode is true and current_index > 0
-            let mut step = 2;
-            if let Ok((tex_prev1, _)) = self.get_or_decode_page(self.current_index - 1, ctx) {
-                if tex_prev1.size()[0] > tex_prev1.size()[1] || self.current_index == 1 {
-                    step = 1;
-                } else if self.current_index >= 2 {
-                    if let Ok((tex_prev2, _)) = self.get_or_decode_page(self.current_index - 2, ctx)
-                    {
-                        if tex_prev2.size()[0] > tex_prev2.size()[1] {
-                            step = 1;
-                        } else {
-                            step = 2;
-                        }
-                    }
+            let is_wide = |idx: usize| {
+                if let Some(tex) = self.cache.get(&idx) {
+                    tex.size()[0] > tex.size()[1]
+                } else if let Some(anim) = self.gif_cache.get(&idx) {
+                    anim.frames
+                        .first()
+                        .is_some_and(|(tex, _)| tex.size()[0] > tex.size()[1])
+                } else {
+                    false
                 }
+            };
+
+            if is_wide(self.current_index - 1) || is_wide(self.current_index - 2) {
+                1
             } else {
-                step = 1;
+                2
             }
-            step
         };
 
         self.current_index = self.current_index.saturating_sub(step);
@@ -580,23 +581,27 @@ show_hud={}
             let p1 = image::load_from_memory(&b1)
                 .map_err(|e| e.to_string())?
                 .to_rgba8();
-            let (l, r) = if is_rtl { (&p1, &p0) } else { (&p0, &p1) };
-            let r_scaled = if l.height() != r.height() && r.height() > 0 {
-                let w = ((r.width() as f32 * (l.height() as f32 / r.height() as f32)).round()
+            let p1_scaled = if p0.height() != p1.height() && p1.height() > 0 {
+                let w = ((p1.width() as f32 * (p0.height() as f32 / p1.height() as f32)).round()
                     as u32)
                     .max(1);
                 std::borrow::Cow::Owned(image::imageops::resize(
-                    r,
+                    &p1,
                     w,
-                    l.height(),
+                    p0.height(),
                     image::imageops::FilterType::Lanczos3,
                 ))
             } else {
-                std::borrow::Cow::Borrowed(r)
+                std::borrow::Cow::Borrowed(&p1)
             };
-            let mut canvas = image::RgbaImage::new(l.width() + r_scaled.width(), l.height());
+            let (l, r): (&image::RgbaImage, &image::RgbaImage) = if is_rtl {
+                (&*p1_scaled, &p0)
+            } else {
+                (&p0, &*p1_scaled)
+            };
+            let mut canvas = image::RgbaImage::new(l.width() + r.width(), p0.height());
             image::imageops::overlay(&mut canvas, l, 0, 0);
-            image::imageops::overlay(&mut canvas, &*r_scaled, l.width() as i64, 0);
+            image::imageops::overlay(&mut canvas, r, l.width() as i64, 0);
             canvas
         } else {
             p0

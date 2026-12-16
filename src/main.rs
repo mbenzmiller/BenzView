@@ -765,11 +765,13 @@ impl eframe::App for MangaApp {
                                     )
                                     .changed()
                                 {
-                                    let new_index = if self.viewer.is_rtl {
-                                        (total - slider_val).max(0.0) as usize
+                                    let max_idx = self.viewer.total_pages.saturating_sub(1);
+                                    let raw_idx = if self.viewer.is_rtl {
+                                        (total - slider_val).round() as usize
                                     } else {
-                                        slider_val as usize
+                                        slider_val.round() as usize
                                     };
+                                    let new_index = raw_idx.min(max_idx);
                                     if new_index != self.viewer.current_index {
                                         self.viewer.current_index = new_index;
                                         let _ = self.viewer.load_texture(ctx);
