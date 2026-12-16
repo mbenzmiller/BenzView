@@ -151,6 +151,9 @@ impl MangaApp {
             } else {
                 self.viewer.current_index = 1;
             }
+            self.viewer.single_first_page = !self.viewer.single_first_page;
+            self.viewer.save_settings(self.click_to_turn, self.show_hud);
+
             let _ = self.viewer.load_texture(ctx);
             self.viewer.save_history();
             self.reset_view();
@@ -313,14 +316,15 @@ impl eframe::App for MangaApp {
         if input.key_pressed(egui::Key::R) {
             self.viewer.is_rtl = !self.viewer.is_rtl;
             self.viewer.save_settings(self.click_to_turn, self.show_hud);
-            let _ = self.viewer.load_texture(ctx);
             ctx.request_repaint();
         }
         if input.key_pressed(egui::Key::OpenBracket) {
             self.rotation_quarters = (self.rotation_quarters + 3) % 4;
+            self.pan = egui::Vec2::ZERO;
         }
         if input.key_pressed(egui::Key::CloseBracket) {
             self.rotation_quarters = (self.rotation_quarters + 1) % 4;
+            self.pan = egui::Vec2::ZERO;
         }
         if input.key_pressed(egui::Key::H) {
             self.show_hud = !self.show_hud;
@@ -431,7 +435,6 @@ impl eframe::App for MangaApp {
                         .changed()
                     {
                         self.viewer.save_settings(self.click_to_turn, self.show_hud);
-                        let _ = self.viewer.load_texture(ctx);
                         ctx.request_repaint();
                     }
                     ui.separator();
@@ -470,14 +473,17 @@ impl eframe::App for MangaApp {
                     ui.separator();
                     if ui.button("Rotate 90° CCW [").clicked() {
                         self.rotation_quarters = (self.rotation_quarters + 3) % 4;
+                        self.pan = egui::Vec2::ZERO;
                         ui.close_menu();
                     }
                     if ui.button("Rotate 90° CW ]").clicked() {
                         self.rotation_quarters = (self.rotation_quarters + 1) % 4;
+                        self.pan = egui::Vec2::ZERO;
                         ui.close_menu();
                     }
                     if self.rotation_quarters != 0 && ui.button("Reset Rotation").clicked() {
                         self.rotation_quarters = 0;
+                        self.pan = egui::Vec2::ZERO;
                         ui.close_menu();
                     }
                     ui.separator();
@@ -634,6 +640,14 @@ impl eframe::App for MangaApp {
                 let d0 = s0 * scale;
                 let d1 = norm_s1 * scale;
                 let total_w = d0.x + d1.x;
+                let total_visual_h = eff_h * scale;
+
+                if total_visual_h > rect.height() {
+                    self.max_vertical_pan = (total_visual_h - rect.height()) * 0.5;
+                    if self.pan == egui::Vec2::ZERO {
+                        self.pan.y = self.max_vertical_pan;
+                    }
+                }
 
                 let (left_tex, left_size, right_tex, right_size) = if self.viewer.is_rtl {
                     (t1, d1, t0, d0)
