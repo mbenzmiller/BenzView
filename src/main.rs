@@ -351,6 +351,7 @@ impl eframe::App for MangaApp {
         if input.key_pressed(egui::Key::S) {
             self.viewer.save_history_enabled = !self.viewer.save_history_enabled;
             self.viewer.save_settings(self.click_to_turn, self.show_hud);
+            self.viewer.save_history();
         }
 
         egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
@@ -929,7 +930,26 @@ fn load_window_size() -> [f32; 2] {
     [1280.0, 720.0]
 }
 
+fn cleanup_stale_temp_dirs() {
+    if let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) {
+        for e in entries.flatten() {
+            if e.file_name().to_string_lossy().starts_with("benzview-") {
+                if let Ok(m) = e.metadata() {
+                    if let Ok(age) = m
+                        .modified()
+                        .and_then(|t| t.elapsed().map_err(|_| std::io::Error::other("")))
+                    {
+                        if age.as_secs() > 86400 {
+                            let _ = std::fs::remove_dir_all(e.path());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 fn main() -> eframe::Result<()> {
+    cleanup_stale_temp_dirs();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(load_window_size())

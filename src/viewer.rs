@@ -185,7 +185,7 @@ impl Viewer {
         if !self.save_history_enabled {
             return;
         }
-        let Some(current_path) = &self.current_path else {
+        let Some(raw_path) = &self.current_path else {
             return;
         };
         let Some(history_path) = Self::get_history_path() else {
@@ -197,9 +197,11 @@ impl Viewer {
         let mut history = Self::load_history();
 
         // Remove old entry for same path
-        history.retain(|(_, path)| path != current_path);
-        // Add new at top
-        history.insert(0, (self.current_index, current_path.clone()));
+        let canon = std::fs::canonicalize(raw_path).unwrap_or_else(|_| raw_path.clone());
+        history.retain(|(_, path)| {
+            std::fs::canonicalize(path).unwrap_or_else(|_| path.clone()) != canon
+        });
+        history.insert(0, (self.current_index, canon));
         // Keep 10
         history.truncate(10);
 
@@ -298,7 +300,11 @@ show_hud={}
             } else {
                 Vec::new()
             };
-            if let Some((idx, _hist_path)) = history.iter().find(|(_, p)| p == &path) {
+            let canon = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if let Some((idx, _hist_path)) = history
+                .iter()
+                .find(|(_, p)| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()) == canon)
+            {
                 current_index = (*idx).min(self.total_pages.saturating_sub(1));
             }
         }
@@ -502,7 +508,11 @@ show_hud={}
         {
             1
         } else {
-            let is_wide = |idx: usize| {
+            let cur = self.current_index;
+            let mut is_wide = |idx: usize| {
+                if !self.cache.contains_key(&idx) && !self.gif_cache.contains_key(&idx) {
+                    let _ = self.get_or_decode_page(idx, ctx);
+                }
                 if let Some(tex) = self.cache.get(&idx) {
                     tex.size()[0] > tex.size()[1]
                 } else if let Some(anim) = self.gif_cache.get(&idx) {
@@ -514,7 +524,7 @@ show_hud={}
                 }
             };
 
-            if is_wide(self.current_index - 1) || is_wide(self.current_index - 2) {
+            if is_wide(cur - 1) || is_wide(cur - 2) {
                 1
             } else {
                 2
