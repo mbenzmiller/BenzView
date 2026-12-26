@@ -44,6 +44,23 @@ pub struct Viewer {
     result_rx: std::sync::mpsc::Receiver<(usize, usize, Result<DecodedPayload, String>)>,
 }
 
+fn fix_rot(mut i: image::DynamicImage, b: &[u8]) -> image::DynamicImage {
+    if let Ok(e) = exif::Reader::new().read_from_container(&mut std::io::Cursor::new(b)) {
+        if let Some(f) = e.get_field(exif::Tag::Orientation, exif::In::PRIMARY) {
+            i = match f.value.get_uint(0) {
+                Some(2) => i.fliph(),
+                Some(3) => i.rotate180(),
+                Some(4) => i.flipv(),
+                Some(5) => i.rotate90().fliph(),
+                Some(6) => i.rotate90(),
+                Some(7) => i.rotate270().fliph(),
+                Some(8) => i.rotate270(),
+                _ => i,
+            }
+        }
+    }
+    i
+}
 fn decode_to_cpu(archive: &ArchiveReader, index: usize) -> Result<DecodedPayload, String> {
     let bytes = archive.read_entry_bytes(index).map_err(|e| e.to_string())?;
 
@@ -73,7 +90,10 @@ fn decode_to_cpu(archive: &ArchiveReader, index: usize) -> Result<DecodedPayload
             Err("Empty GIF".to_string())
         }
     } else {
-        let dyn_img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+        let dyn_img = fix_rot(
+            image::load_from_memory(&bytes).map_err(|e| e.to_string())?,
+            &bytes,
+        );
         let rgba = dyn_img.to_rgba8();
         let size = [rgba.width() as usize, rgba.height() as usize];
         let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
@@ -574,16 +594,20 @@ show_hud={}
         rot: u8,
     ) -> Result<(usize, usize, Vec<u8>), String> {
         let b0 = archive.read_entry_bytes(index).map_err(|e| e.to_string())?;
-        let p0 = image::load_from_memory(&b0)
-            .map_err(|e| e.to_string())?
-            .to_rgba8();
+        let p0 = fix_rot(
+            image::load_from_memory(&b0).map_err(|e| e.to_string())?,
+            &b0,
+        )
+        .to_rgba8();
         let combined = if is_two_page && index + 1 < archive.len() {
             let b1 = archive
                 .read_entry_bytes(index + 1)
                 .map_err(|e| e.to_string())?;
-            let p1 = image::load_from_memory(&b1)
-                .map_err(|e| e.to_string())?
-                .to_rgba8();
+            let p1 = fix_rot(
+                image::load_from_memory(&b1).map_err(|e| e.to_string())?,
+                &b1,
+            )
+            .to_rgba8();
             let p1_scaled = if p0.height() != p1.height() && p1.height() > 0 {
                 let w = ((p1.width() as f32 * (p0.height() as f32 / p1.height() as f32)).round()
                     as u32)

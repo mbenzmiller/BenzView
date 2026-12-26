@@ -13,4 +13,5 @@ anyhow = "1.0"
 alphanumeric-sort = "1.5"
 arboard = { version = "3.4", features = ["wayland-data-control"] }
 directories = "5"
+kamadak-exif = "0.5"
 
