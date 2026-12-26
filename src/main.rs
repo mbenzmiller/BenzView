@@ -511,6 +511,7 @@ impl eframe::App for MangaApp {
                         .changed()
                     {
                         self.viewer.save_settings(self.click_to_turn, self.show_hud);
+                        self.viewer.save_history();
                     }
                 });
                 if ui.button("Shortcuts [F1]").clicked() {
